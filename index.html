@@ -104,7 +104,6 @@ footer a{display:block;font-size:11px;color:var(--soft);margin-top:2px}
   <p class="note">Select many images and videos at once. Videos are sampled into frames; duplicate rows are skipped. OCR can misread, so review the cells before making the PDF. Clear, printed, well-lit text works best.</p>
 </section>
 
-<!-- OMR 1: number of questions -->
 <section class="view" id="omrSetup">
   <div class="top"><h2>OMR</h2><button class="link" data-go="menu">Back</button></div>
   <form class="card" id="oqf">
@@ -114,7 +113,6 @@ footer a{display:block;font-size:11px;color:var(--soft);margin-top:2px}
   </form>
 </section>
 
-<!-- OMR 2: answer key -->
 <section class="view" id="omrKey">
   <div class="top"><h2>Set correct answers</h2><button class="link" data-go="omrSetup">Back</button></div>
   <div class="card">
@@ -126,11 +124,12 @@ footer a{display:block;font-size:11px;color:var(--soft);margin-top:2px}
   </div>
 </section>
 
-<!-- OMR 3: demo sheet -->
 <section class="view" id="omrDemo">
   <div class="top"><h2>Demo OMR sheet</h2><button class="link" data-go="omrKey">Back</button></div>
   <div class="card">
-    <p class="note" style="margin-top:0">Add one demo photo of the OMR sheet (blank or filled). It is analysed first so the system learns the bubble size and layout before reading the students' sheets.</p>
+    <p class="note" style="margin-top:0">Add one demo photo of the OMR sheet. The system reads the question numbers (1, 2, 3… or ১, ২, ৩…) and links each number to the 4 bubbles beside it. Check the result below before continuing.</p>
+    <label for="nl">How are the question numbers written?</label>
+    <select id="nl"><option value="eng+ben">English or Bangla (auto)</option><option value="eng">English (1, 2, 3)</option><option value="ben">Bangla (১, ২, ৩)</option></select>
     <div class="row">
       <button class="btn" id="dcam">📷 Camera</button>
       <button class="btn alt" id="dadd">📎 Add document</button>
@@ -144,11 +143,10 @@ footer a{display:block;font-size:11px;color:var(--soft);margin-top:2px}
   </div>
 </section>
 
-<!-- OMR 4: students' sheets -->
 <section class="view" id="omrScan">
   <div class="top"><h2>Students' OMR sheets</h2><button class="link" data-go="omrDemo">Back</button></div>
   <div class="card">
-    <p class="note" style="margin-top:0">Add the OMR photos of all students (10, 20, 30, 40 or more) in one go.</p>
+    <p class="note" style="margin-top:0">Add the OMR photos of all students (10, 20, 30, 40 or more) in one go. Each sheet takes a few seconds to read.</p>
     <div class="row">
       <button class="btn" id="ocam">📷 Camera</button>
       <button class="btn alt" id="oadd">📎 Add documents</button>
@@ -162,7 +160,6 @@ footer a{display:block;font-size:11px;color:var(--soft);margin-top:2px}
   </div>
 </section>
 
-<!-- OMR 5: results -->
 <section class="view" id="omrRes">
   <div class="top"><h2>Results</h2><button class="link" data-go="omrScan">Back</button></div>
   <p class="note">Fill in name, roll and class. If an answer was read wrongly, fix it in the answers box (ক খ গ ঘ or a b c d, - for blank).</p>
@@ -297,13 +294,13 @@ $("pdf").onclick=function(){var rows=data.filter(function(r){return r.some(Boole
   tablePDF(S.title||"List",(S.serial?["No."]:[]).concat(S.heads),rows.map(function(r,i){return(S.serial?[i+1]:[]).concat(r)}),S.paper,S.orient,(S.title||"chart").replace(/[\\\/:*?"<>|]/g,""));say("✅ PDF downloaded.")};
 
 /* ===== OMR ===== */
-var LET=["ক","খ","গ","ঘ"],KEYA=[],NQ=0,files=[],sheets=[],curQ=-1,DEMO=null;
+var LET=["ক","খ","গ","ঘ"],KEYA=[],NQ=0,files=[],sheets=[],curQ=-1,DEMO=null,WK=null,WKL="";
 function letIdx(c){c=String(c||"").toLowerCase();var k=LET.indexOf(c);if(k<0)k="abcd".indexOf(c);if(k<0)k="1234".indexOf(c);return k}
 function keyStr(a){return a.map(function(v){return v>=0?LET[v]:(v===-2?"*":"-")}).join("")}
 function strKey(s){var ch=Array.from(s||""),a=[];for(var i=0;i<NQ;i++)a.push(ch[i]==="*"?-2:letIdx(ch[i]));return a}
 function tick(){return new Promise(function(r){setTimeout(r,60)})}
 
-/* step 1: number of questions */
+/* step 1 */
 $("oqf").onsubmit=function(e){e.preventDefault();NQ=Math.max(1,Math.min(200,+$("oq").value||0));KEYA=[];for(var i=0;i<NQ;i++)KEYA.push(-1);curQ=-1;buildKey();show("omrKey")};
 
 /* step 2: answer key */
@@ -319,36 +316,15 @@ function openQ(q){var old=curQ;curQ=q;if(old>=0)paintQ(old);paintQ(q);var p=$("q
 $("ksub").onclick=function(){var n=KEYA.filter(function(v){return v<0}).length;if(n&&!confirm(n+" question(s) have no answer yet. Continue anyway?"))return;
   DEMO=null;$("dbox").style.display="none";$("dnext").style.display="none";$("dst").textContent="";files=[];sheets=[];renderThumbs();show("omrDemo")};
 
-/* step 3: demo sheet */
-$("dcam").onclick=function(){$("dfc").click()};$("dadd").onclick=function(){$("dfg").click()};
-$("dfc").onchange=function(){var f=this.files[0];this.value="";if(f)loadDemo(f)};
-$("dfg").onchange=function(){var f=this.files[0];this.value="";if(f)loadDemo(f)};
-async function loadDemo(f){var bar=$("dbar"),fill=$("dfill");bar.style.display="block";fill.style.width="30%";$("dst").textContent="Analysing the demo sheet…";$("dnext").style.display="none";
-  try{var c=await loadImg(f,1400);fill.style.width="60%";await tick();var R=analyse(c,0);fill.style.width="100%";
-    var o=document.createElement("canvas");o.width=c.width;o.height=c.height;var x=o.getContext("2d");x.drawImage(c,0,0);
-    x.lineWidth=Math.max(2,c.width/400);x.strokeStyle="#0f8b8d";x.fillStyle="#0f8b8d";x.font="700 "+Math.max(12,Math.round(R.r*1.1))+"px Arial";x.textBaseline="middle";
-    R.g.forEach(function(G,q){G.forEach(function(b){x.beginPath();x.arc(b.x,b.y,R.r*1.1,0,7);x.stroke()});x.fillText(String(q+1),Math.max(2,G[0].x-R.r*4),G[0].y)});
-    var d=$("dcv");d.width=o.width;d.height=o.height;d.getContext("2d").drawImage(o,0,0);$("dbox").style.display="block";
-    if(!R.found){DEMO=null;$("dst").textContent="⚠ No bubbles found. Take a clearer, straighter photo in good light and try again."}
-    else{DEMO={rel:R.r*2/Math.max(c.width,c.height),found:R.found};
-      $("dst").textContent=R.found===NQ?"✅ Demo read: "+R.found+" questions found with 4 options each.":"⚠ Found "+R.found+" questions but you set "+NQ+". Check the picture; you can retake the photo or continue anyway.";
-      $("dnext").style.display="block"}}
-  catch(e){$("dst").textContent="Could not open this image. Try another one."}
-  setTimeout(function(){bar.style.display="none"},500)}
-$("dnext").onclick=function(){show("omrScan")};
+/* ---- OMR engine: bubbles -> rows of 4 -> question numbers read by OCR -> marks ---- */
+async function getWorker(){var L=$("nl").value;if(WK&&WKL===L)return WK;
+  if(WK){try{await WK.terminate()}catch(e){}WK=null}
+  WK=await Tesseract.createWorker(L,1,{logger:function(){}});
+  try{await WK.setParameters({tessedit_char_whitelist:"0123456789০১২৩৪৫৬৭৮৯.)(:-।",tessedit_pageseg_mode:"6"})}catch(e){}
+  WKL=L;return WK}
 
-/* step 4: students' sheets */
-$("ocam").onclick=function(){$("ofc").click()};$("oadd").onclick=function(){$("ofg").click()};
-async function addSheets(list){$("ost").textContent="Loading images…";
-  for(var i=0;i<list.length;i++){$("ost").textContent="Loading image "+(i+1)+" of "+list.length+"…";try{files.push(await loadImg(list[i],1400))}catch(e){}}
-  $("ost").textContent="";renderThumbs()}
-$("ofc").onchange=function(){var l=[].slice.call(this.files);this.value="";addSheets(l)};
-$("ofg").onchange=function(){var l=[].slice.call(this.files);this.value="";addSheets(l)};
-function renderThumbs(){var t=$("thumbs");t.innerHTML="";files.forEach(function(c,i){var im=document.createElement("img");im.src=c.toDataURL("image/jpeg",.4);im.title="Tap to remove";im.onclick=function(){files.splice(i,1);renderThumbs()};t.appendChild(im)});
-  $("ocnt").textContent=files.length?files.length+" sheet(s) added. Tap a thumbnail to remove it.":"No sheets added yet."}
-
-/* automatic bubble finder + mark reader (hint = bubble size learned from the demo) */
-function analyse(cv,hint){
+/* find bubbles and group them into rows of 4, split into question blocks */
+function groups(cv,hint){
   var W=cv.width,H=cv.height,im=cv.getContext("2d").getImageData(0,0,W,H).data,N=W*H;
   var g=new Uint8Array(N),I=new Float64Array((W+1)*(H+1)),i,x,y;
   for(i=0;i<N;i++)g[i]=(im[i*4]*.3+im[i*4+1]*.59+im[i*4+2]*.11)|0;
@@ -364,7 +340,7 @@ function analyse(cv,hint){
       for(var dy=-1;dy<=1;dy++){var ny=py+dy;if(ny<0||ny>=H)continue;for(var dx=-1;dx<=1;dx++){var nx=px+dx;if(nx<0||nx>=W)continue;var q=ny*W+nx;if(ink[q]&&!lab[q]){lab[q]=id;st[sp++]=q}}}}
     var bw=mxx-mnx+1,bh=mxy-mny+1,s=(bw+bh)/2,fl=ar/(bw*bh);
     if(s>=8&&s<=W*.09&&Math.min(bw,bh)/Math.max(bw,bh)>=.65&&fl>=.06&&fl<=.95)cands.push({x:(mnx+mxx)/2,y:(mny+mxy)/2,s:s})}
-  if(cands.length<4)return{g:[],a:[],found:0,r:10};
+  if(cands.length<4)return null;
   var sz=0,B=[],ang=[];
   if(hint){sz=hint*Math.max(W,H);B=cands.filter(function(c){return Math.abs(c.s-sz)<=.35*sz})}
   if(!hint||B.length<4){
@@ -372,6 +348,7 @@ function analyse(cv,hint){
     var sm={},mc=0;for(kk in bins){var k0=+kk,t=(bins[k0-1]||0)+bins[k0]+(bins[k0+1]||0);sm[k0]=t;if(t>mc)mc=t}
     var bk=0;for(kk in sm){if(sm[kk]>=.6*mc&&+kk>bk)bk=+kk}
     sz=bk*2;B=cands.filter(function(c){return Math.abs(c.s-sz)<=.3*sz})}
+  if(B.length<4)return null;
   var r=sz/2;
   B.forEach(function(a){var best=null;B.forEach(function(b){var dx=b.x-a.x,dy=b.y-a.y;if(dx>sz&&dx<sz*4&&Math.abs(dy)<sz*.8&&(!best||dx<best.dx))best={dx:dx,dy:dy}});if(best)ang.push(Math.atan2(best.dy,best.dx))});
   ang.sort(function(a,b){return a-b});var A=ang.length?ang[ang.length>>1]:0,ca=Math.cos(A),sa=Math.sin(A);
@@ -379,18 +356,88 @@ function analyse(cv,hint){
   B.sort(function(a,b){return a.ry-b.ry});var lines=[],cur=null;
   B.forEach(function(b){if(cur&&Math.abs(b.ry-cur.m)<=sz*.6){cur.p.push(b);cur.m=(cur.m*(cur.p.length-1)+b.ry)/cur.p.length}else{cur={p:[b],m:b.ry};lines.push(cur)}});
   var chunks=[];lines.forEach(function(l){if(l.p.length%4)return;l.p.sort(function(a,b){return a.rx-b.rx});for(var j=0;j<l.p.length;j+=4)chunks.push({b:l.p.slice(j,j+4),x:l.p[j].rx,y:l.m})});
+  if(!chunks.length)return null;
   var xs=chunks.map(function(c){return c.x}).sort(function(a,b){return a-b}),cl=[];
   xs.forEach(function(v){if(!cl.length||v-cl[cl.length-1].hi>sz*4)cl.push({lo:v,hi:v});else cl[cl.length-1].hi=v});
   cl.forEach(function(c){c.m=(c.lo+c.hi)/2;c.q=[]});
   chunks.forEach(function(c){var b=cl[0];cl.forEach(function(k){if(Math.abs(k.m-c.x)<Math.abs(b.m-c.x))b=k});b.q.push(c)});
-  var qs=[];cl.forEach(function(c){c.q.sort(function(a,b){return a.y-b.y});qs=qs.concat(c.q)});
-  var found=qs.length,use=qs.slice(0,NQ),rr=r*.65;
-  var F=use.map(function(q){return q.b.map(function(b){var n=0,t=0;for(var y=Math.floor(b.y-rr);y<=b.y+rr;y++)for(var x=Math.floor(b.x-rr);x<=b.x+rr;x++){if(x<0||y<0||x>=W||y>=H||(x-b.x)*(x-b.x)+(y-b.y)*(y-b.y)>rr*rr)continue;t++;if(ink[y*W+x])n++}return t?n/t:0})});
-  var base=[0,1,2,3].map(function(k){var c=F.map(function(f){return f[k]}).sort(function(a,b){return a-b});return c.length?c[c.length>>2]:0});
-  var a=F.map(function(f){var d=f.map(function(v,k){return[v-base[k],k]}).sort(function(p,q){return q[0]-p[0]});
-    return d[0][0]>.15?(d[0][0]>d[1][0]+.1?d[0][1]:-2):-1});
-  while(a.length<NQ)a.push(-1);
-  return{g:use.map(function(q){return q.b.map(function(b){return{x:b.x,y:b.y}})}),r:r,a:a,found:found}}
+  return{W:W,H:H,ink:ink,r:r,sz:sz,blocks:cl.map(function(c){c.q.sort(function(a,b){return a.y-b.y});return c.q})}}
+
+/* read the digits printed left of one block of rows */
+async function ocrStrip(cv,x0,y0,x1,y1,sz){
+  x0=Math.max(0,Math.floor(x0));y0=Math.max(0,Math.floor(y0));x1=Math.min(cv.width,Math.ceil(x1));y1=Math.min(cv.height,Math.ceil(y1));
+  var w=x1-x0,h=y1-y0,sc=Math.min(4,Math.max(1.5,60/sz)),c=document.createElement("canvas");
+  c.width=Math.round(w*sc)+24;c.height=Math.round(h*sc)+24;
+  var x=c.getContext("2d");x.fillStyle="#fff";x.fillRect(0,0,c.width,c.height);try{x.filter="grayscale(1) contrast(1.5)"}catch(e){}
+  x.drawImage(cv,x0,y0,w,h,12,12,w*sc,h*sc);
+  var wk=await getWorker(),r=await wk.recognize(c),out=[];
+  (r.data.words||[]).forEach(function(wd){var m=String(wd.text).match(/[0-9০-৯]+/);if(!m)return;var v=parseInt(toA(m[0]),10);if(!(v>=1&&v<=NQ))return;
+    out.push({v:v,y:y0+((wd.bbox.y0+wd.bbox.y1)/2-12)/sc})});
+  return out}
+
+/* give every row of bubbles its question number (from the printed numbers) */
+async function number(cv,Gp,prior){
+  var sz=Gp.sz,items=[],starts=[],prevEnd=0,prevRight=0,fail=false;
+  for(var bi=0;bi<Gp.blocks.length;bi++){
+    var ch=Gp.blocks[bi],votes={},minx=1e9,miny=1e9,maxy=0,maxx=0;
+    ch.forEach(function(c){var xs=c.b.map(function(b){return b.x});c.oy=c.b.reduce(function(s,b){return s+b.y},0)/4;c.ox=Math.min.apply(null,xs);c.oxr=Math.max.apply(null,xs);
+      if(c.ox<minx)minx=c.ox;if(c.oxr>maxx)maxx=c.oxr;if(c.oy<miny)miny=c.oy;if(c.oy>maxy)maxy=c.oy});
+    var left=Math.max(prevRight,minx-sz*7,0),right=minx-sz*.35;
+    if(right-left>sz*.8){
+      try{var toks=await ocrStrip(cv,left,miny-sz,right,maxy+sz,sz);
+        toks.forEach(function(t){var k=-1,bd=sz*.8;ch.forEach(function(c,i){var d=Math.abs(c.oy-t.y);if(d<bd){bd=d;k=i}});if(k>=0){var o=t.v-k;votes[o]=(votes[o]||0)+1}})}
+      catch(e){fail=true}}
+    var best=null,bv=0,exp=prevEnd+1;
+    for(var o in votes){var v=votes[o];if(v>bv||(v===bv&&best!==null&&Math.abs(+o-exp)<Math.abs(best-exp))){bv=v;best=+o}}
+    var pr=prior&&prior[bi]!=null?prior[bi]:null;
+    if(best===null||(bv<2&&pr!==null))best=pr!==null?pr:exp;
+    starts.push(best);
+    ch.forEach(function(c,i){var n=best+i;if(n>=1&&n<=NQ){items.push({n:n,c:c});if(n>prevEnd)prevEnd=n}});
+    prevRight=maxx+Gp.r*1.3}
+  return{items:items,starts:starts,fail:fail}}
+
+/* full read of one sheet */
+async function readSheet(cv,hint,prior){
+  var g=[],a=[],q;for(q=0;q<NQ;q++){g.push(null);a.push(-1)}
+  var Gp=groups(cv,hint);if(!Gp)return{g:g,a:a,r:10,found:0,starts:[],fail:false};
+  var N=await number(cv,Gp,prior),W=Gp.W,H=Gp.H,rr=Gp.r*.65,used={},list=[];
+  N.items.forEach(function(it){if(used[it.n])return;used[it.n]=1;list.push(it)});
+  var F=list.map(function(it){return it.c.b.map(function(b){var n=0,t=0;for(var y=Math.floor(b.y-rr);y<=b.y+rr;y++)for(var x=Math.floor(b.x-rr);x<=b.x+rr;x++){if(x<0||y<0||x>=W||y>=H||(x-b.x)*(x-b.x)+(y-b.y)*(y-b.y)>rr*rr)continue;t++;if(Gp.ink[y*W+x])n++}return t?n/t:0})});
+  var base=[0,1,2,3].map(function(k){var c=F.map(function(f){return f[k]}).sort(function(x,y){return x-y});return c.length?c[c.length>>2]:0});
+  list.forEach(function(it,i){var d=F[i].map(function(v,k){return[v-base[k],k]}).sort(function(p,q){return q[0]-p[0]});
+    g[it.n-1]=it.c.b.map(function(b){return{x:b.x,y:b.y}});
+    a[it.n-1]=d[0][0]>.15?(d[0][0]>d[1][0]+.1?d[0][1]:-2):-1});
+  return{g:g,a:a,r:Gp.r,found:list.length,starts:N.starts,fail:N.fail}}
+function missing(R){var m=[];for(var q=0;q<NQ;q++)if(!R.g[q])m.push(q+1);return m.length>12?m.slice(0,12).join(", ")+"…":m.join(", ")}
+
+/* step 3: demo sheet */
+$("dcam").onclick=function(){$("dfc").click()};$("dadd").onclick=function(){$("dfg").click()};
+$("dfc").onchange=function(){var f=this.files[0];this.value="";if(f)loadDemo(f)};
+$("dfg").onchange=function(){var f=this.files[0];this.value="";if(f)loadDemo(f)};
+async function loadDemo(f){var bar=$("dbar"),fill=$("dfill");bar.style.display="block";fill.style.width="25%";$("dst").textContent="Finding bubbles and reading question numbers…";$("dnext").style.display="none";
+  try{var c=await loadImg(f,1400);fill.style.width="50%";await tick();var R=await readSheet(c,0,null);fill.style.width="100%";
+    var o=document.createElement("canvas");o.width=c.width;o.height=c.height;var x=o.getContext("2d");x.drawImage(c,0,0);
+    x.lineWidth=Math.max(2,c.width/400);x.strokeStyle="#0f8b8d";x.fillStyle="#d62828";x.font="700 "+Math.max(12,Math.round(R.r*1.2))+"px Arial";x.textBaseline="middle";x.textAlign="right";
+    R.g.forEach(function(G,q){if(!G)return;G.forEach(function(b){x.beginPath();x.arc(b.x,b.y,R.r*1.1,0,7);x.stroke()});x.fillText(String(q+1),G[0].x-R.r*1.8,G[0].y)});
+    var d=$("dcv");d.width=o.width;d.height=o.height;d.getContext("2d").drawImage(o,0,0);$("dbox").style.display="block";
+    if(!R.found){DEMO=null;$("dst").textContent="⚠ No question rows found. Take a clearer, straighter photo in good light and try again."}
+    else{DEMO={rel:R.r*2/Math.max(c.width,c.height),starts:R.starts,found:R.found};
+      var msg=R.found===NQ?"✅ All "+NQ+" question numbers are linked to their 4 bubbles. Check that each red number sits next to the right row.":"⚠ Linked "+R.found+" of "+NQ+" questions. Missing: "+missing(R)+". Retake the photo or continue anyway.";
+      if(R.fail)msg+=" (Numbers could not be read, so row order was used.)";
+      $("dst").textContent=msg;$("dnext").style.display="block"}}
+  catch(e){$("dst").textContent="Could not analyse this image. Check your internet (needed for OCR) and try again."}
+  setTimeout(function(){bar.style.display="none"},500)}
+$("dnext").onclick=function(){show("omrScan")};
+
+/* step 4: students' sheets */
+$("ocam").onclick=function(){$("ofc").click()};$("oadd").onclick=function(){$("ofg").click()};
+async function addSheets(list){
+  for(var i=0;i<list.length;i++){$("ost").textContent="Loading image "+(i+1)+" of "+list.length+"…";try{files.push(await loadImg(list[i],1400))}catch(e){}}
+  $("ost").textContent="";renderThumbs()}
+$("ofc").onchange=function(){var l=[].slice.call(this.files);this.value="";addSheets(l)};
+$("ofg").onchange=function(){var l=[].slice.call(this.files);this.value="";addSheets(l)};
+function renderThumbs(){var t=$("thumbs");t.innerHTML="";files.forEach(function(c,i){var im=document.createElement("img");im.src=c.toDataURL("image/jpeg",.4);im.title="Tap to remove";im.onclick=function(){files.splice(i,1);renderThumbs()};t.appendChild(im)});
+  $("ocnt").textContent=files.length?files.length+" sheet(s) added. Tap a thumbnail to remove it.":"No sheets added yet."}
 function score(s){var n=0;s.a.forEach(function(v,q){if(v>=0&&v===KEYA[q])n++});return n}
 
 /* draw ticks/crosses and the marks on top of the sheet */
@@ -400,7 +447,7 @@ function render(s,i){var cv=s.c,fs=Math.max(14,cv.width/38),hh=Math.round(fs*2.4
   x.fillText((s.name||"Student "+(i+1))+"   Roll: "+(s.roll||"-")+"   Class: "+(s.cls||"-"),10,hh/2);
   x.fillStyle="#0f8b8d";x.textAlign="right";x.fillText("Marks: "+score(s)+" / "+NQ,o.width-10,hh/2);x.textAlign="left";
   x.lineWidth=Math.max(2,cv.width/400);x.font="700 "+fs+"px Arial";
-  s.g.forEach(function(G,q){var v=s.a[q],ok=v>=0&&v===KEYA[q],mx=0,i2;
+  s.g.forEach(function(G,q){if(!G)return;var v=s.a[q],ok=v>=0&&v===KEYA[q],mx=0,i2;
     for(i2=0;i2<G.length;i2++)if(G[i2].x>mx)mx=G[i2].x;
     if(v>=0){x.strokeStyle=ok?"#12a150":"#d62828";x.beginPath();x.arc(G[v].x,G[v].y+hh,s.r*1.15,0,7);x.stroke()}
     x.fillStyle=ok?"#12a150":"#d62828";x.fillText(ok?"✓":"✗",mx+s.r*2,G[0].y+hh);
@@ -411,7 +458,8 @@ function render(s,i){var cv=s.c,fs=Math.max(14,cv.width/38),hh=Math.round(fs*2.4
 $("osub").onclick=async function(){if(!files.length){$("ost").textContent="Add at least one OMR sheet.";return}
   var bar=$("obar"),fill=$("ofill");bar.style.display="block";sheets=[];$("osub").disabled=true;
   for(var i=0;i<files.length;i++){$("ost").textContent="Checking sheet "+(i+1)+" of "+files.length+"…";fill.style.width=Math.round(i/files.length*100)+"%";
-    await tick();var R=analyse(files[i],DEMO?DEMO.rel:0);sheets.push({c:files[i],g:R.g,r:R.r,a:R.a,found:R.found,name:"",roll:"",cls:""})}
+    await tick();var R;try{R=await readSheet(files[i],DEMO?DEMO.rel:0,DEMO?DEMO.starts:null)}catch(e){R={g:[],a:[],r:10,found:0,starts:[]};for(var q=0;q<NQ;q++){R.g.push(null);R.a.push(-1)}}
+    sheets.push({c:files[i],g:R.g,r:R.r,a:R.a,found:R.found,miss:missing(R),name:"",roll:"",cls:""})}
   fill.style.width="100%";await new Promise(function(r){setTimeout(r,400)});
   bar.style.display="none";$("osub").disabled=false;$("ost").textContent="";renderSheets();show("omrRes")};
 function renderSheets(){var box=$("ores");box.innerHTML="";
@@ -419,7 +467,7 @@ function renderSheets(){var box=$("ores");box.innerHTML="";
     d.innerHTML='<div class="two"><input placeholder="Name"><input placeholder="Roll"></div><div class="two" style="margin-top:6px"><input placeholder="Class"><input placeholder="Answers (edit)"></div><p class="score"></p><p class="warn"></p>';
     var cv=document.createElement("canvas");d.appendChild(cv);var ins=d.querySelectorAll("input"),sc=d.querySelector(".score"),wn=d.querySelector(".warn");
     ins[0].value=s.name;ins[1].value=s.roll;ins[2].value=s.cls;ins[3].value=keyStr(s.a);
-    if(s.found!==NQ)wn.textContent="⚠ Found "+s.found+" questions on this sheet, expected "+NQ+". Retake a clearer photo or fix the answers box.";
+    if(s.found!==NQ)wn.textContent="⚠ Linked "+s.found+" of "+NQ+" questions. Not found: "+s.miss+". Check these in the answers box or retake the photo.";
     function draw(){var m=render(s,i);cv.width=m.width;cv.height=m.height;cv.getContext("2d").drawImage(m,0,0);sc.textContent="Sheet "+(i+1)+" — Marks: "+score(s)+" / "+NQ}
     ins[0].oninput=function(){s.name=this.value;draw()};ins[1].oninput=function(){s.roll=this.value;draw()};ins[2].oninput=function(){s.cls=this.value;draw()};
     ins[3].oninput=function(){s.a=strKey(this.value);draw()};draw();box.appendChild(d)})}
